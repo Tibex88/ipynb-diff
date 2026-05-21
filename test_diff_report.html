@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Notebook Diff Report</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Segoe UI', system-ui, sans-serif; background: #f5f5f5; color: #222; }
+header { background: #1a1a2e; color: #eee; padding: 18px 32px; }
+header h1 { font-size: 1.3rem; font-weight: 600; }
+header .meta { font-size: 0.82rem; opacity: 0.7; margin-top: 4px; }
+.tabs { display: flex; gap: 4px; padding: 12px 32px 0; background: #1a1a2e; }
+.tab { padding: 8px 18px; border-radius: 6px 6px 0 0; cursor: pointer;
+        font-size: 0.85rem; background: #2d2d54; color: #ccc; border: none; }
+.tab.active { background: #f5f5f5; color: #1a1a2e; font-weight: 600; }
+.panel { display: none; padding: 24px 32px; }
+.panel.active { display: block; }
+.summary { display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+.badge { padding: 4px 12px; border-radius: 20px; font-size: 0.8rem; font-weight: 600; }
+.badge.changed  { background: #fff3cd; color: #856404; }
+.badge.added    { background: #d4edda; color: #155724; }
+.badge.removed  { background: #f8d7da; color: #721c24; }
+.badge.unchanged{ background: #e2e3e5; color: #383d41; }
+.cell-block { background: #fff; border-radius: 8px; margin-bottom: 14px;
+               border: 1px solid #ddd; overflow: hidden; }
+.cell-header { display: flex; align-items: center; gap: 10px; padding: 8px 14px;
+                font-size: 0.78rem; font-weight: 600; cursor: pointer;
+                user-select: none; border-bottom: 1px solid #eee; }
+.cell-header.changed  { background: #fff9e6; }
+.cell-header.added    { background: #eaf7ec; }
+.cell-header.removed  { background: #fdecea; }
+.cell-header.unchanged{ background: #f8f9fa; color: #888; }
+.cell-type-badge { padding: 2px 7px; border-radius: 4px; font-size: 0.72rem;
+                    background: #dee2e6; color: #555; text-transform: uppercase; }
+.toggle-hint { margin-left: auto; font-weight: 400; opacity: 0.5; font-size: 0.75rem; }
+.cell-body { display: none; }
+.cell-body.expanded { display: block; }
+.diff-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+.diff-table th { padding: 6px 12px; background: #eef; font-size: 0.78rem;
+                  font-weight: 600; text-align: left; border-bottom: 1px solid #ddd; }
+.diff-table th:first-child { border-right: 1px solid #ddd; width: 50%; }
+.diff-table td { vertical-align: top; padding: 0; width: 50%; }
+.diff-table td:first-child { border-right: 1px solid #ddd; }
+.diff-table td pre { margin: 0; padding: 10px 12px; white-space: pre-wrap;
+                      word-break: break-all; line-height: 1.55; }
+.line-add  { background: #e6ffed; }
+.line-del  { background: #ffebe9; }
+.line-add .lnum { color: #22863a; }
+.line-del .lnum { color: #cb2431; }
+.lnum { display: inline-block; width: 2.5em; text-align: right; opacity: 0.45;
+         margin-right: 10px; font-size: 0.75em; user-select: none; }
+pre { line-height: 125%; }
+td.linenos .normal { color: #666666; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+span.linenos { color: #666666; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+td.linenos .special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+.highlight .hll { background-color: #ffffcc }
+.highlight { background: #f0f0f0; }
+.highlight .c { color: #60A0B0; font-style: italic } /* Comment */
+.highlight .err { border: 1px solid #F00 } /* Error */
+.highlight .k { color: #007020; font-weight: bold } /* Keyword */
+.highlight .o { color: #666 } /* Operator */
+.highlight .ch { color: #60A0B0; font-style: italic } /* Comment.Hashbang */
+.highlight .cm { color: #60A0B0; font-style: italic } /* Comment.Multiline */
+.highlight .cp { color: #007020 } /* Comment.Preproc */
+.highlight .cpf { color: #60A0B0; font-style: italic } /* Comment.PreprocFile */
+.highlight .c1 { color: #60A0B0; font-style: italic } /* Comment.Single */
+.highlight .cs { color: #60A0B0; background-color: #FFF0F0 } /* Comment.Special */
+.highlight .gd { color: #A00000 } /* Generic.Deleted */
+.highlight .ge { font-style: italic } /* Generic.Emph */
+.highlight .ges { font-weight: bold; font-style: italic } /* Generic.EmphStrong */
+.highlight .gr { color: #F00 } /* Generic.Error */
+.highlight .gh { color: #000080; font-weight: bold } /* Generic.Heading */
+.highlight .gi { color: #00A000 } /* Generic.Inserted */
+.highlight .go { color: #888 } /* Generic.Output */
+.highlight .gp { color: #C65D09; font-weight: bold } /* Generic.Prompt */
+.highlight .gs { font-weight: bold } /* Generic.Strong */
+.highlight .gu { color: #800080; font-weight: bold } /* Generic.Subheading */
+.highlight .gt { color: #04D } /* Generic.Traceback */
+.highlight .kc { color: #007020; font-weight: bold } /* Keyword.Constant */
+.highlight .kd { color: #007020; font-weight: bold } /* Keyword.Declaration */
+.highlight .kn { color: #007020; font-weight: bold } /* Keyword.Namespace */
+.highlight .kp { color: #007020 } /* Keyword.Pseudo */
+.highlight .kr { color: #007020; font-weight: bold } /* Keyword.Reserved */
+.highlight .kt { color: #902000 } /* Keyword.Type */
+.highlight .m { color: #40A070 } /* Literal.Number */
+.highlight .s { color: #4070A0 } /* Literal.String */
+.highlight .na { color: #4070A0 } /* Name.Attribute */
+.highlight .nb { color: #007020 } /* Name.Builtin */
+.highlight .nc { color: #0E84B5; font-weight: bold } /* Name.Class */
+.highlight .no { color: #60ADD5 } /* Name.Constant */
+.highlight .nd { color: #555; font-weight: bold } /* Name.Decorator */
+.highlight .ni { color: #D55537; font-weight: bold } /* Name.Entity */
+.highlight .ne { color: #007020 } /* Name.Exception */
+.highlight .nf { color: #06287E } /* Name.Function */
+.highlight .nl { color: #002070; font-weight: bold } /* Name.Label */
+.highlight .nn { color: #0E84B5; font-weight: bold } /* Name.Namespace */
+.highlight .nt { color: #062873; font-weight: bold } /* Name.Tag */
+.highlight .nv { color: #BB60D5 } /* Name.Variable */
+.highlight .ow { color: #007020; font-weight: bold } /* Operator.Word */
+.highlight .w { color: #BBB } /* Text.Whitespace */
+.highlight .mb { color: #40A070 } /* Literal.Number.Bin */
+.highlight .mf { color: #40A070 } /* Literal.Number.Float */
+.highlight .mh { color: #40A070 } /* Literal.Number.Hex */
+.highlight .mi { color: #40A070 } /* Literal.Number.Integer */
+.highlight .mo { color: #40A070 } /* Literal.Number.Oct */
+.highlight .sa { color: #4070A0 } /* Literal.String.Affix */
+.highlight .sb { color: #4070A0 } /* Literal.String.Backtick */
+.highlight .sc { color: #4070A0 } /* Literal.String.Char */
+.highlight .dl { color: #4070A0 } /* Literal.String.Delimiter */
+.highlight .sd { color: #4070A0; font-style: italic } /* Literal.String.Doc */
+.highlight .s2 { color: #4070A0 } /* Literal.String.Double */
+.highlight .se { color: #4070A0; font-weight: bold } /* Literal.String.Escape */
+.highlight .sh { color: #4070A0 } /* Literal.String.Heredoc */
+.highlight .si { color: #70A0D0; font-style: italic } /* Literal.String.Interpol */
+.highlight .sx { color: #C65D09 } /* Literal.String.Other */
+.highlight .sr { color: #235388 } /* Literal.String.Regex */
+.highlight .s1 { color: #4070A0 } /* Literal.String.Single */
+.highlight .ss { color: #517918 } /* Literal.String.Symbol */
+.highlight .bp { color: #007020 } /* Name.Builtin.Pseudo */
+.highlight .fm { color: #06287E } /* Name.Function.Magic */
+.highlight .vc { color: #BB60D5 } /* Name.Variable.Class */
+.highlight .vg { color: #BB60D5 } /* Name.Variable.Global */
+.highlight .vi { color: #BB60D5 } /* Name.Variable.Instance */
+.highlight .vm { color: #BB60D5 } /* Name.Variable.Magic */
+.highlight .il { color: #40A070 } /* Literal.Number.Integer.Long */
+</style>
+</head>
+<body>
+<header>
+  <h1>Notebook Diff Report</h1>
+  <div class="meta">Base: test_base.ipynb</div>
+</header>
+<div class="tabs"><button class="tab active" onclick="showTab(0)">test_cmp.ipynb</button></div>
+<div class="panel active"><div class="summary"><span class="badge changed">2 changed</span><span class="badge added">1 added</span><span class="badge unchanged">1 unchanged</span></div>
+<div class="cell-block">
+  <div class="cell-header changed" onclick="toggleCell(this)">
+    <span class="cell-type-badge">code</span>
+    Cell 1 — <em>Changed</em>
+    <span class="toggle-hint">▼ expand</span>
+  </div>
+  <div class="cell-body">
+    <table class="diff-table">
+      <tr>
+        <th>test_base.ipynb</th>
+        <th>test_cmp.ipynb</th>
+      </tr>
+      <tr>
+        <td><pre style='margin:0;padding:10px 12px;white-space:pre-wrap;word-break:break-all;line-height:1.55'><div class=""><span class="lnum">1</span>x = 1</div><div class="line-del"><span class="lnum">2</span>y = 2</div><div class="line-del"><span class="lnum">3</span>print(x + y)</div></pre></td>
+        <td><pre style='margin:0;padding:10px 12px;white-space:pre-wrap;word-break:break-all;line-height:1.55'><div class=""><span class="lnum">1</span>x = 1</div><div class="line-add"><span class="lnum">2</span>y = 3</div><div class="line-add"><span class="lnum">3</span>print(x + y)  # changed</div></pre></td>
+      </tr>
+    </table>
+  </div>
+</div>
+<div class="cell-block">
+  <div class="cell-header unchanged" onclick="toggleCell(this)">
+    <span class="cell-type-badge">markdown</span>
+    Cell 2 — <em>Unchanged</em>
+    <span class="toggle-hint">▼ expand</span>
+  </div>
+  <div class="cell-body">
+    <table class="diff-table">
+      <tr>
+        <th>test_base.ipynb</th>
+        <th>test_cmp.ipynb</th>
+      </tr>
+      <tr>
+        <td><div class="highlight"><pre><span></span># Introduction
+Some text.
+</pre></div>
+</td>
+        <td><div class="highlight"><pre><span></span># Introduction
+Some text.
+</pre></div>
+</td>
+      </tr>
+    </table>
+  </div>
+</div>
+<div class="cell-block">
+  <div class="cell-header changed" onclick="toggleCell(this)">
+    <span class="cell-type-badge">code</span>
+    Cell 3 — <em>Changed</em>
+    <span class="toggle-hint">▼ expand</span>
+  </div>
+  <div class="cell-body">
+    <table class="diff-table">
+      <tr>
+        <th>test_base.ipynb</th>
+        <th>test_cmp.ipynb</th>
+      </tr>
+      <tr>
+        <td><pre style='margin:0;padding:10px 12px;white-space:pre-wrap;word-break:break-all;line-height:1.55'><div class=""><span class="lnum">1</span>def foo():</div><div class="line-del"><span class="lnum">2</span>    return 42</div></pre></td>
+        <td><pre style='margin:0;padding:10px 12px;white-space:pre-wrap;word-break:break-all;line-height:1.55'><div class=""><span class="lnum">1</span>def foo():</div><div class="line-add"><span class="lnum">2</span>    return 99</div><div class="line-add"><span class="lnum">3</span></div><div class="line-add"><span class="lnum">4</span>def bar():</div><div class="line-add"><span class="lnum">5</span>    pass</div></pre></td>
+      </tr>
+    </table>
+  </div>
+</div>
+<div class="cell-block">
+  <div class="cell-header added" onclick="toggleCell(this)">
+    <span class="cell-type-badge">code</span>
+    Cell 4 — <em>Added</em>
+    <span class="toggle-hint">▼ expand</span>
+  </div>
+  <div class="cell-body">
+    <table class="diff-table">
+      <tr>
+        <th>test_base.ipynb</th>
+        <th>test_cmp.ipynb</th>
+      </tr>
+      <tr>
+        <td><pre style='margin:0;padding:10px 12px;white-space:pre-wrap;word-break:break-all;line-height:1.55'><span style='color:#aaa;font-style:italic'>empty</span></pre></td>
+        <td><pre style='margin:0;padding:10px 12px;white-space:pre-wrap;word-break:break-all;line-height:1.55'><div class="line-add"><span class="lnum">1</span># new cell</div></pre></td>
+      </tr>
+    </table>
+  </div>
+</div></div>
+<script>
+function showTab(idx) {
+  document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('active',i===idx));
+  document.querySelectorAll('.panel').forEach((p,i)=>p.classList.toggle('active',i===idx));
+}
+function toggleCell(el) {
+  const body = el.nextElementSibling;
+  body.classList.toggle('expanded');
+  el.querySelector('.toggle-hint').textContent = body.classList.contains('expanded') ? '▲ collapse' : '▼ expand';
+}
+// Auto-expand changed/added/removed cells
+document.querySelectorAll('.cell-header:not(.unchanged)').forEach(h => {
+  h.nextElementSibling.classList.add('expanded');
+  h.querySelector('.toggle-hint').textContent = '▲ collapse';
+});
+</script>
+</body>
+</html>
